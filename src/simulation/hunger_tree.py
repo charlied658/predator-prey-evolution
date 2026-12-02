@@ -155,6 +155,7 @@ def observe_predator(world,predator,prey,velocity,prey_velocity,memory,seconds,t
 
 
 def destination(chosen,observation,world,position,memory,seconds,rng,config):
+    if chosen['action']=='move':return position+12*np.array([chosen['dx'],chosen['dy']])
     if chosen['action']=='stay':return position.copy()
     if chosen['action']=='location':return memory.location(position,seconds,chosen['selector'],rng,config['memory_seconds'])
     candidates=[o for o in observation['objects'] if o['type']==chosen['object'] and o['route_distance'] is not None]
@@ -221,7 +222,7 @@ def episode_steps(tree,scenario,world,config=None,trace=None,emit=False,predator
         if np.linalg.norm(predator-pred_stuck_anchor)>1:pred_stuck_since=seconds;pred_stuck_anchor=predator.copy()
         if tick%decision_ticks==0:
             observation=observe(world,prey,predator,pellets,available,hunger,velocity,memory,seconds,seconds-target_since,seconds-stuck_since,config)
-            selected=decide(tree,observation['features'])
+            selected=tree(observation) if callable(tree) else decide(tree,observation['features'])
             keep_location=selected['action']=='location' and selected==last_selected and np.linalg.norm(target-prey)>2.4
             next_target=target if keep_location else destination(selected,observation,world,prey,memory,seconds,rng,config)
             if selected!=last_selected or np.linalg.norm(next_target-target)>1e-8:target_since=seconds
@@ -229,7 +230,7 @@ def episode_steps(tree,scenario,world,config=None,trace=None,emit=False,predator
             if config['predator']:
                 if predator_tree is not None:
                     obs=observe_predator(world,predator,prey,pred_velocity,velocity,pred_memory,seconds,seconds-pred_since,seconds-pred_stuck_since,pred_target,config)
-                    pred_action=decide(predator_tree,obs['features'])
+                    pred_action=predator_tree(obs) if callable(predator_tree) else decide(predator_tree,obs['features'])
                     keep=pred_action['action']=='continue' or (pred_action['action']=='location' and pred_action==pred_last and np.linalg.norm(pred_target-predator)>2.4)
                     next_pred=pred_target if keep else destination(pred_action,obs,world,predator,pred_memory,seconds,rng,config)
                     if pred_action!=pred_last or np.linalg.norm(next_pred-pred_target)>1e-8:pred_since=seconds
@@ -242,6 +243,9 @@ def episode_steps(tree,scenario,world,config=None,trace=None,emit=False,predator
         for side,(position,goal,speed) in enumerate(((predator,pred_target,config['predator_speed'] if config['predator'] else 0),(prey,target,config['prey_speed']))):
             waypoint=nav.waypoint(position,goal);waypoints[side]=waypoint.copy();delta=waypoint-position;length=np.linalg.norm(delta)
             command=delta/max(length,1e-12)*min(speed*DT,length)
+            chosen=selected if side==1 else pred_last
+            if chosen['action']=='move':
+                direction=np.array([chosen['dx'],chosen['dy']]);command=direction/max(1.,np.linalg.norm(direction))*speed*DT
             updated,_=collider.move(position,command,path=paths[side])
             if side==0:predator=np.asarray(updated)
             else:prey=np.asarray(updated)

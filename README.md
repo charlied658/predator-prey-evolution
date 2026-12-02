@@ -332,3 +332,41 @@ saved, and the existing viewer supports both species' saved generations:
 ```powershell
 .\.venv\Scripts\python.exe evolution/pursuit_viewer.py results/coevolution-random-trees
 ```
+
+## Shared controller benchmark
+
+```powershell
+.\.venv\Scripts\python.exe -u -m src.experiments.controller_benchmark --seeds 10 --generations 20 --population 12 --training-starts 4 --test-starts 32 --eval-every 5 --output results/controller-benchmark-full
+```
+
+This is a fresh comparison of representations in the current first-life hunger
+simulator, rather than a comparison of scores from incompatible historical
+engines. Prey evolve against the manual predator; predators evolve against
+fixed food-only prey. Manual prey/predator policies are separate references.
+All evolved populations start randomly. Each role/method shares training starts,
+held-out starts, evaluation budget, population size, generation count and fitness.
+Speeds, vision, hunger and episode limits remain fixed.
+
+Conditions: four behavioral-priority genes, an eight-hidden-unit neural network
+choosing supplied actions, a neural network producing movement, and depth-three
+decision trees. Parameter priorities and action primitives are already supplied;
+random initialization does not mean inventing those rules. The priority genes
+are an adaptation of the early small-genome approach, not a reproduction of
+physical-trait evolution. Neural encodings likewise use a common current feature
+interface rather than importing historical checkpoints. Direction to visible
+objects is provided to neural policies; unseen objects are masked.
+
+The action network and trees share the same legal actions and navigation; the
+movement network receives fixed collision physics but no goal navigation. Their
+comparison measures different scaffolding as well as different representations.
+Mutation settings are representation-specific declared defaults, not separately
+tuned hyperparameters. Equal simulator budgets do not imply equal wall time.
+
+Outputs: measurements.csv, training.csv, models.json, design.json, summary.json,
+outcomes.png (performance), efficiency.png (evaluation/time efficiency), and
+viewer.html (saved first-life replays). The existing native viewer does not load
+this mixed controller format; open viewer.html in a browser. Tests never select
+controllers; no best test checkpoint is selected. The final endpoint is reported.
+The 95% intervals vary training seeds, conditional on a common held-out suite.
+Default budgets form a small diagnostic run; pass the larger settings above for
+a stronger comparison. A small pilot cannot establish a universal method winner.
